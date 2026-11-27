@@ -16,7 +16,7 @@
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
-  body{font-family:'Noto Sans KR',system-ui,sans-serif;color:var(--ink);background:var(--bg);
+  body{font-family:'Noto Sans KR','Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',system-ui,sans-serif;color:var(--ink);background:var(--bg);
     -webkit-tap-highlight-color:transparent;overflow:hidden}
   button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
   input,textarea{font-family:inherit;color:inherit}
@@ -261,6 +261,7 @@
     <div class="runs"><table><thead><tr><th>#</th><th>이름</th><th>시간</th><th class="n">점 개수</th><th class="n">PV 평균</th><th></th></tr></thead><tbody id="runsBody"></tbody></table></div>
     <div class="row">
       <button class="btn ghost" id="copyAll">전체 데이터 CSV 복사</button>
+      <button class="btn ghost" id="saveCsv">CSV 파일로 저장</button>
       <button class="btn ghost" id="delAll" style="color:var(--bad)">전체 삭제</button>
       <span style="margin-left:auto;font-size:13px;color:var(--muted)">삭제 버튼은 두 번 눌러야 지워집니다.</span>
     </div>
@@ -599,6 +600,7 @@
 
   /* ---------- storage ---------- */
   // 저장 우선순위: Google 스프레드시트(GitHub Pages 등) → claude.ai 공유 저장소 → 이 기기
+  const OFFLINE = false;   // 다운로드(오프라인) 버전에서는 true
   const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzHjDgUvoBechm23pMZ0dN-qQB0rx7t_4qu_dcC4TQ14aRQkoCoTU0dSurRvJIbAO4/exec';
   const PEND_KEY = 'boyle-pending-v1';
   let mode = 'local';          // 'sheet' | 'db' | 'local'
@@ -621,7 +623,7 @@
       else if (sheetOk){ txt = `스프레드시트 연결됨 · ${runs.length}명${wait}`; on = true; }
       else txt = `스프레드시트 연결 끊김 (이 기기에 임시 저장) · ${runs.length}명${wait}`;
     } else if (mode === 'db'){ txt = `공유 저장소 연결됨 · ${runs.length}명`; on = true; }
-    else txt = `이 기기에 저장 · ${runs.length}명`;
+    else txt = OFFLINE ? `오프라인 버전 · 이 컴퓨터에 저장 · ${runs.length}명` : `이 기기에 저장 · ${runs.length}명`;
     el.classList.toggle('shared', on);
     $('storeTxt').textContent = txt;
   }
@@ -749,7 +751,7 @@
   /* --- 시작 --- */
   runs = lsLoad();
   const inClaude = !!(window.claude && typeof window.claude.use === 'function');
-  if (SHEET_URL && !inClaude){
+  if (SHEET_URL && !inClaude && !OFFLINE){
     mode = 'sheet';
     pending = pendLoad();
     runs = applyPending(runs);
@@ -798,6 +800,19 @@
   $('adminBtn').onclick = () => { renderRuns(); $('modal').classList.add('on'); if (mode==='sheet') sheetRefresh(); };
   $('closeModal').onclick = () => $('modal').classList.remove('on');
   $('modal').addEventListener('click', e => { if (e.target.id==='modal') $('modal').classList.remove('on'); });
+  $('saveCsv').onclick = () => {
+    renderRuns();
+    try {
+      const blob = new Blob([String.fromCharCode(0xFEFF) + $('exportTxt').value], {type:'text/csv;charset=utf-8'});
+      const d = new Date(), pad = n => String(n).padStart(2,'0');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `보일의법칙_데이터_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast('CSV 파일을 저장했어요. (다운로드 폴더)');
+    } catch(e){ toast('파일로 저장하지 못했어요. CSV 복사를 이용해 주세요.'); }
+  };
   $('copyAll').onclick = async () => {
     try { await navigator.clipboard.writeText($('exportTxt').value); toast('복사했어요.'); }
     catch(e){ $('exportTxt').select(); toast('아래 칸을 길게 눌러 복사하세요.'); }
