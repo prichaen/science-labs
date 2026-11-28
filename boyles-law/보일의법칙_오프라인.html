@@ -45,6 +45,9 @@
   .title h1 span{color:var(--blue)}
   .title p{font-size:13px;color:var(--ink2)}
   .steps{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .home-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--blue-100);background:#fff;color:var(--blue-d);font-size:15px;font-weight:700;margin-left:6px;white-space:nowrap}
+  .home-btn:hover{background:var(--blue-50)}
+  .home-btn.confirm{background:var(--blue);border-color:var(--blue);color:#fff}
   .step{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:500;color:var(--muted);background:var(--soft)}
   .step b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--line);color:#fff;font-size:12px}
   .step.on{background:var(--blue-50);color:var(--blue-d)}
@@ -170,6 +173,10 @@
       <div class="step" data-s="1"><b>2</b><span class="lbl">나의 결과</span></div><span class="arrow">›</span>
       <div class="step" data-s="2"><b>3</b><span class="lbl">모두의 결과</span></div>
     </nav>
+    <button class="home-btn" id="homeBtn" title="처음 화면으로">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+      <span id="homeTxt">처음으로</span>
+    </button>
   </header>
 
   <main>
@@ -241,7 +248,7 @@
         </div>
         <div class="sp">
           <button class="btn ghost" id="back2">← 나의 결과</button>
-          <button class="btn primary" id="restart">다음 참가자 시작 ↻</button>
+          <button class="btn primary" id="restart">처음으로 · 다음 팀 시작 ↻</button>
         </div>
       </div>
       <div class="charts">
@@ -483,8 +490,25 @@
   $('back1').onclick = () => go(0);
   $('goAvg').onclick = () => { renderAll(); go(2); if (mode==='sheet') sheetRefresh(); };
   $('back2').onclick = () => go(1);
-  $('restart').onclick = () => {
-    currentId=null; values=Array(15).fill(null); $('name').value=''; $('paste').value=''; setMsg(''); fillGrid(); go(0);
+  function resetAll(){
+    currentId=null; values=Array(15).fill(null); $('name').value=''; $('paste').value=''; setMsg(''); fillGrid();
+    $('modal').classList.remove('on');
+    if (document.activeElement) document.activeElement.blur();
+    go(0);
+  }
+  $('restart').onclick = resetAll;
+  // 머리글의 '처음으로': 결과 화면에서는 바로 처음으로, 입력 중이면 한 번 더 눌러 확인
+  $('homeBtn').onclick = () => {
+    const b = $('homeBtn');
+    const onInput = $('s0').classList.contains('on');
+    const hasInput = values.some(v=>v!=null) || $('name').value.trim() || $('paste').value.trim();
+    if (onInput && hasInput && !b.classList.contains('confirm')){
+      b.classList.add('confirm'); $('homeTxt').textContent = '입력 지우기?';
+      clearTimeout(b._t); b._t = setTimeout(()=>{ b.classList.remove('confirm'); $('homeTxt').textContent='처음으로'; }, 3000);
+      return;
+    }
+    clearTimeout(b._t); b.classList.remove('confirm'); $('homeTxt').textContent='처음으로';
+    resetAll();
   };
 
   /* ---------- charts ---------- */
